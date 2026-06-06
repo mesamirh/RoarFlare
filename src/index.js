@@ -47,6 +47,10 @@ const TEXT_HEADERS = {
   "content-type": "text/plain; charset=utf-8",
 };
 
+const HTML_HEADERS = {
+  "content-type": "text/html; charset=utf-8",
+};
+
 const PLAYLIST_HEADERS = {
   "cache-control": `public, max-age=${PLAYLIST_CACHE_TTL_SECONDS}, s-maxage=${CATALOG_CACHE_TTL_SECONDS}, stale-while-revalidate=${STALE_PLAYLIST_SECONDS}`,
   "content-type": "application/vnd.apple.mpegurl; charset=utf-8",
@@ -69,6 +73,10 @@ const inflightManifestRequests = new Map();
 export default {
   async fetch(request, _env, ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname === "/") {
+      return handleIndex(request);
+    }
 
     if (url.pathname === "/playlist.m3u") {
       return handlePlaylist(request, ctx);
@@ -410,4 +418,65 @@ function toErrorMessage(error) {
   }
 
   return "Upstream request failed";
+}
+
+function handleIndex(request) {
+  const baseUrl = getBaseUrl(request.url);
+  const playlistUrl = `${baseUrl}/playlist.m3u`;
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RoarFlare M3U Playlist</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 800px; margin: 0 auto; padding: 2rem; line-height: 1.6; background: #f9fafb; color: #111827; }
+        .container { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        h1 { color: #2563eb; margin-top: 0; }
+        .url-box { background: #f3f4f6; padding: 1rem; border-radius: 4px; font-family: monospace; font-size: 1.1rem; word-break: break-all; border: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; }
+        .copy-btn { background: #2563eb; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .copy-btn:hover { background: #1d4ed8; }
+        .steps { margin-top: 2rem; }
+        .steps li { margin-bottom: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>RoarFlare IPTV Playlist</h1>
+        <p>Your M3U playlist URL is ready to use. Copy the link below and add it to your favorite IPTV player.</p>
+        
+        <div class="url-box">
+            <span id="playlist-url">${playlistUrl}</span>
+            <button class="copy-btn" onclick="copyUrl()">Copy URL</button>
+        </div>
+
+        <div class="steps">
+            <h2>How to use this playlist:</h2>
+            <ol>
+                <li>Download an IPTV player (like TiviMate, IPTV Smarters, VLC, or Sparkle TV).</li>
+                <li>Go to the app's settings and select <strong>Add Playlist</strong> or <strong>Add M3U URL</strong>.</li>
+                <li>Paste the URL copied from above into the playlist link/URL field.</li>
+                <li>Save and wait for the app to load the channels.</li>
+                <li>Enjoy watching your favorite streams!</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        function copyUrl() {
+            const urlText = document.getElementById('playlist-url').innerText;
+            navigator.clipboard.writeText(urlText).then(() => {
+                const btn = document.querySelector('.copy-btn');
+                btn.innerText = 'Copied!';
+                setTimeout(() => { btn.innerText = 'Copy URL'; }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>
+  `;
+
+  return new Response(html, { headers: HTML_HEADERS });
 }
